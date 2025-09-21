@@ -710,6 +710,177 @@ for i in range(5):
         ADFGX_COORDS[char] = adfgx_labels[i] + adfgx_labels[j]
 
 
+def rail_fence_encrypt(text: str, key: str) -> str:
+    rails = int(key)
+    if rails <= 1:
+        return text
+
+    fence = [''] * rails
+    rail = 0
+    direction = 1
+
+    for char in text:
+        fence[rail] += char
+        if rail == 0:
+            direction = 1
+        elif rail == rails - 1:
+            direction = -1
+        rail += direction
+
+    return ''.join(fence)
+
+
+def rail_fence_decrypt(text: str, key: str) -> str:
+    rails = int(key)
+    if rails <= 1:
+        return text
+
+    fence = [['' for _ in range(len(text))] for _ in range(rails)]
+    rail = 0
+    direction = 1
+    for i in range(len(text)):
+        fence[rail][i] = '*'
+        if rail == 0:
+            direction = 1
+        elif rail == rails - 1:
+            direction = -1
+        rail += direction
+
+    index = 0
+    for i in range(rails):
+        for j in range(len(text)):
+            if fence[i][j] == '*':
+                fence[i][j] = text[index]
+                index += 1
+
+    result = []
+    rail = 0
+    direction = 1
+    for i in range(len(text)):
+        result.append(fence[rail][i])
+        if rail == 0:
+            direction = 1
+        elif rail == rails - 1:
+            direction = -1
+        rail += direction
+
+    return ''.join(result)
+
+
+def mod_inverse(a: int, m: int) -> Optional[int]:
+    for x in range(1, m):
+        if (a * x) % m == 1:
+            return x
+    return None
+
+
+def affine_encrypt(text: str, key: str) -> str:
+    try:
+        a, b = map(int, key.split())
+    except ValueError:
+        raise ValueError("Key must be two integers: 'a b'")
+
+    en_lower = "abcdefghijklmnopqrstuvwxyz"
+    en_upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    ru_lower = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+    ru_upper = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+
+    result = []
+
+    for char in text:
+        if char in en_lower:
+            m = 26
+            if mod_inverse(a, m) is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            x = en_lower.index(char)
+            y = (a * x + b) % m
+            result.append(en_lower[y])
+        elif char in en_upper:
+            m = 26
+            if mod_inverse(a, m) is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            x = en_upper.index(char)
+            y = (a * x + b) % m
+            result.append(en_upper[y])
+        elif char in ru_lower:
+            m = 33
+            if mod_inverse(a, m) is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            x = ru_lower.index(char)
+            y = (a * x + b) % m
+            result.append(ru_lower[y])
+        elif char in ru_upper:
+            m = 33
+            if mod_inverse(a, m) is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            x = ru_upper.index(char)
+            y = (a * x + b) % m
+            result.append(ru_upper[y])
+        else:
+            result.append(char)
+
+    return ''.join(result)
+
+
+def affine_decrypt(text: str, key: str) -> str:
+    try:
+        a, b = map(int, key.split())
+    except ValueError:
+        raise ValueError("Key must be two integers: 'a b'")
+
+    en_lower = "abcdefghijklmnopqrstuvwxyz"
+    en_upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    ru_lower = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+    ru_upper = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+
+    result = []
+
+    for char in text:
+        if char in en_lower:
+            m = 26
+            a_inv = mod_inverse(a, m)
+            if a_inv is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            y = en_lower.index(char)
+            x = (a_inv * (y - b)) % m
+            result.append(en_lower[x])
+        elif char in en_upper:
+            m = 26
+            a_inv = mod_inverse(a, m)
+            if a_inv is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            y = en_upper.index(char)
+            x = (a_inv * (y - b)) % m
+            result.append(en_upper[x])
+        elif char in ru_lower:
+            m = 33
+            a_inv = mod_inverse(a, m)
+            if a_inv is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            y = ru_lower.index(char)
+            x = (a_inv * (y - b)) % m
+            result.append(ru_lower[x])
+        elif char in ru_upper:
+            m = 33
+            a_inv = mod_inverse(a, m)
+            if a_inv is None:
+                raise ValueError(f"'a'={a} must be coprime with {m}")
+            y = ru_upper.index(char)
+            x = (a_inv * (y - b)) % m
+            result.append(ru_upper[x])
+        else:
+            result.append(char)
+
+    return ''.join(result)
+
+
+def generate_affine_key() -> str:
+    a_options = [1, 3, 5, 7, 9, 11, 15, 17, 19, 21, 23, 25]
+    a = random.choice(a_options)
+    b = random.randint(0, 25)
+    return f"{a} {b}"
+
+
 def adfgx_encrypt(text: str, key: str = None) -> str:
     text = text.upper().replace('J', 'I')
     result = []
@@ -796,8 +967,6 @@ def crack_caesar(text: str) -> List[Tuple[int, str, float, str]]:
     max_shift = 32 if has_russian else 25
     alphabet_name = "Russian" if has_russian else "English"
 
-    print(f"Detected {alphabet_name} alphabet. Trying {max_shift} shifts.")
-
     results = []
     for shift in range(1, max_shift + 1):
         decrypted = caesar_cipher(text, shift, decrypt=True)
@@ -807,52 +976,249 @@ def crack_caesar(text: str) -> List[Tuple[int, str, float, str]]:
     results.sort(key=lambda x: x[2], reverse=True)
     return results
 
+
+# ============= НОВЫЕ ШИФРЫ =============
+
+def beaufort_cipher(text: str, key: str, decrypt: bool = False) -> str:
+    """Beaufort Cipher — инверсия Vigenère: E(x) = (key - x) mod 26"""
+    en_lower = "abcdefghijklmnopqrstuvwxyz"
+    ru_lower = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+
+    result = []
+    key_index = 0
+
+    for char in text:
+        if char.lower() in en_lower:
+            alphabet = en_lower
+            base = ord('a') if char.islower() else ord('A')
+            size = 26
+        elif char.lower() in ru_lower:
+            alphabet = ru_lower
+            base = ord('а') if char.islower() else ord('А')
+            size = 33
+        else:
+            result.append(char)
+            continue
+
+        while key_index < len(key) and key[key_index].lower() not in alphabet:
+            key_index += 1
+
+        if key_index >= len(key):
+            key_index = 0
+            while key_index < len(key) and key[key_index].lower() not in alphabet:
+                key_index += 1
+
+        if key_index >= len(key):
+            shift = 0
+        else:
+            key_char = key[key_index % len(key)].lower()
+            shift = alphabet.index(key_char)
+            key_index += 1
+
+        idx = (shift - (ord(char) - base)) % size
+        new_char = chr(idx + base)
+        result.append(new_char)
+
+    return ''.join(result)
+
+
+def porta_cipher(text: str, key: str) -> str:
+    """Porta Cipher — многоалфавитный шифр с 13 алфавитами"""
+    if not all(c.isalpha() for c in key):
+        raise ValueError("Key must contain only letters")
+
+    key = key.upper()
+    text = text.upper()
+    result = []
+
+    porta_table = {
+        'A': 'NOPQRSTUVWXYZABCDEFGHIJKLM',
+        'B': 'NOPQRSTUVWXYZABCDEFGHIJKLM',
+        'C': 'OPQRSTUVWXYZABCDEFGHIJKLMN',
+        'D': 'OPQRSTUVWXYZABCDEFGHIJKLMN',
+        'E': 'PQRSTUVWXYZABCDEFGHIJKLMNO',
+        'F': 'PQRSTUVWXYZABCDEFGHIJKLMNO',
+        'G': 'QRSTUVWXYZABCDEFGHIJKLMNOP',
+        'H': 'QRSTUVWXYZABCDEFGHIJKLMNOP',
+        'I': 'RSTUVWXYZABCDEFGHIJKLMNOPQ',
+        'J': 'RSTUVWXYZABCDEFGHIJKLMNOPQ',
+        'K': 'STUVWXYZABCDEFGHIJKLMNOPQR',
+        'L': 'STUVWXYZABCDEFGHIJKLMNOPQR',
+        'M': 'TUVWXYZABCDEFGHIJKLMNOPQRS',
+        'N': 'TUVWXYZABCDEFGHIJKLMNOPQRS',
+        'O': 'UVWXYZABCDEFGHIJKLMNOPQRST',
+        'P': 'UVWXYZABCDEFGHIJKLMNOPQRST',
+        'Q': 'VWXYZABCDEFGHIJKLMNOPQRSTU',
+        'R': 'VWXYZABCDEFGHIJKLMNOPQRSTU',
+        'S': 'WXYZABCDEFGHIJKLMNOPQRSTUV',
+        'T': 'WXYZABCDEFGHIJKLMNOPQRSTUV',
+        'U': 'XYZABCDEFGHIJKLMNOPQRSTUVW',
+        'V': 'XYZABCDEFGHIJKLMNOPQRSTUVW',
+        'W': 'YZABCDEFGHIJKLMNOPQRSTUVWX',
+        'X': 'YZABCDEFGHIJKLMNOPQRSTUVWX',
+        'Y': 'ZABCDEFGHIJKLMNOPQRSTUVWXY',
+        'Z': 'ZABCDEFGHIJKLMNOPQRSTUVWXY',
+    }
+
+    key_index = 0
+    for char in text:
+        if not char.isalpha():
+            result.append(char)
+            continue
+
+        key_char = key[key_index % len(key)]
+        cipher_alphabet = porta_table[key_char]
+        plain_alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+        pos = plain_alphabet.index(char)
+        encrypted_char = cipher_alphabet[pos]
+        result.append(encrypted_char)
+
+        key_index += 1
+
+    return ''.join(result)
+
+
+def bifid_cipher(text: str, key: str, decrypt: bool = False) -> str:
+    """Bifid Cipher — Polybius + Columnar Transposition"""
+    key = key.upper().replace('J', 'I')
+    alphabet = "ABCDEFGHIKLMNOPQRSTUVWXYZ"
+    square = []
+    used = set()
+
+    for char in key:
+        if char in alphabet and char not in used:
+            used.add(char)
+            square.append(char)
+
+    for char in alphabet:
+        if char not in used:
+            used.add(char)
+            square.append(char)
+
+    coords = {}
+    for i in range(5):
+        for j in range(5):
+            char = square[i*5 + j]
+            coords[char] = (i, j)
+
+    text = text.upper().replace('J', 'I')
+    text = ''.join(c for c in text if c in coords)
+
+    if decrypt:
+        rows = []
+        cols = []
+        for char in text:
+            r, c = coords[char]
+            rows.append(r)
+            cols.append(c)
+
+        combined = rows + cols
+        decrypted = []
+        for i in range(0, len(combined), 2):
+            if i+1 < len(combined):
+                r, c = combined[i], combined[i+1]
+                decrypted.append(square[r*5 + c])
+        return ''.join(decrypted)
+
+    else:
+        rows = []
+        cols = []
+        for char in text:
+            r, c = coords[char]
+            rows.append(r)
+            cols.append(c)
+
+        combined = rows + cols
+        encrypted = []
+        for i in range(0, len(combined), 2):
+            if i+1 < len(combined):
+                r, c = combined[i], combined[i+1]
+                encrypted.append(square[r*5 + c])
+        return ''.join(encrypted)
+
+
+# ================= СЛОВАРЬ ШИФРОВ =================
+
 CIPHERS = {
     "caesar": {
         "name": "Caesar Cipher",
         "encrypt": lambda t, k: caesar_cipher(t, int(k), False),
         "decrypt": lambda t, k: caesar_cipher(t, int(k), True),
         "key_required": True,
-        "key_type": "number (shift 1-25 for English, 1-32 for Russian)"
+        "key_type": "number (shift 1-25 for English, 1-32 for Russian)",
+        "generate_key": lambda: str(random.randint(1, 25)),
+        "description": {
+            "en": "Shifts each letter by fixed positions. Simple substitution.",
+            "ru": "Сдвигает каждую букву на фиксированное количество позиций."
+        },
+        "example_key": "3"
     },
     "rot13": {
         "name": "ROT13",
         "encrypt": rot13,
         "decrypt": rot13,
         "key_required": False,
-        "description": "Shift by 13 — self-inverse"
+        "description": {
+            "en": "Shift by 13 — self-inverse. Common in forums.",
+            "ru": "Сдвиг на 13 — самопротивоположный. Часто используется на форумах."
+        }
     },
     "atbash": {
         "name": "Atbash Cipher",
         "encrypt": atbash_cipher,
         "decrypt": atbash_cipher,
-        "key_required": False
+        "key_required": False,
+        "description": {
+            "en": "Reverses alphabet: A↔Z, B↔Y, etc.",
+            "ru": "Инвертирует алфавит: А↔Я, Б↔Ю и т.д."
+        }
     },
     "vigenere": {
         "name": "Vigenere Cipher",
         "encrypt": lambda t, k: vigenere_cipher(t, k, False),
         "decrypt": lambda t, k: vigenere_cipher(t, k, True),
         "key_required": True,
-        "key_type": "keyword (letters only)"
+        "key_type": "keyword (letters only)",
+        "generate_key": lambda: ''.join(random.choices(string.ascii_uppercase, k=random.randint(5, 12))),
+        "description": {
+            "en": "Uses repeating keyword to shift letters. Poly-alphabetic.",
+            "ru": "Использует повторяющееся ключевое слово для сдвига букв."
+        },
+        "example_key": "KEYWORD"
     },
     "xor": {
         "name": "XOR Cipher",
         "encrypt": xor_cipher,
         "decrypt": xor_cipher,
         "key_required": True,
-        "key_type": "any string key"
+        "key_type": "any string key",
+        "generate_key": lambda: ''.join(random.choices(string.printable[:-5], k=random.randint(8, 16))),
+        "description": {
+            "en": "Bitwise XOR with key. Reversible if key is known.",
+            "ru": "Побитовое XOR с ключом. Обратимо при известном ключе."
+        },
+        "example_key": "secret123"
     },
     "base64": {
         "name": "Base64",
         "encrypt": base64_encode,
         "decrypt": base64_decode,
-        "key_required": False
+        "key_required": False,
+        "description": {
+            "en": "Encodes binary data into ASCII string.",
+            "ru": "Кодирует бинарные данные в ASCII-строку."
+        }
     },
     "morse": {
         "name": "Morse Code",
         "encrypt": text_to_morse,
         "decrypt": morse_to_text,
-        "key_required": False
+        "key_required": False,
+        "description": {
+            "en": "Encodes text into dots and dashes.",
+            "ru": "Кодирует текст в точки и тире."
+        }
     },
     "enigma": {
         "name": "Enigma Machine",
@@ -860,7 +1226,12 @@ CIPHERS = {
         "decrypt": enigma_decrypt,
         "key_required": True,
         "key_type": "rotor number and start letter, e.g.: 2 B",
-        "generate_key": generate_enigma_start
+        "generate_key": generate_enigma_start,
+        "description": {
+            "en": "WWII German cipher machine simulation.",
+            "ru": "Симуляция немецкой шифровальной машины времён ВОВ."
+        },
+        "example_key": "2 B"
     }
 }
 
@@ -871,7 +1242,11 @@ if HAS_CRYPTO:
         "decrypt": aes_decrypt,
         "key_required": True,
         "key_type": "Fernet key (base64 string)",
-        "generate_key": generate_aes_key
+        "generate_key": generate_aes_key,
+        "description": {
+            "en": "Modern symmetric encryption (128-bit).",
+            "ru": "Современное симметричное шифрование (128-бит)."
+        }
     }
 
     CIPHERS["aes256"] = {
@@ -881,17 +1256,38 @@ if HAS_CRYPTO:
         "key_required": True,
         "key_type": "32-byte key (64 hex chars or any string)",
         "generate_key": generate_aes256_key,
-        "description": "Real AES-256 in CBC mode. IV generated automatically."
+        "description": {
+            "en": "Real AES-256 in CBC mode. IV generated automatically.",
+            "ru": "Настоящий AES-256 в режиме CBC. IV генерируется автоматически."
+        }
     }
 
-    CIPHERS["aes256_auto"] = {
-        "name": "AES-256-CBC (Auto key+IV)",
-        "encrypt": lambda t, k=None: aes256_cbc_encrypt(t, generate_aes256_key()),
-        "decrypt": lambda t, k: aes256_cbc_decrypt(t, k),
-        "key_required": True,
-        "key_type": "enter key used during encryption",
-        "description": "Automatically generates key. Same key needed for decryption."
-    }
+CIPHERS["rail_fence"] = {
+    "name": "Rail Fence Cipher",
+    "encrypt": rail_fence_encrypt,
+    "decrypt": rail_fence_decrypt,
+    "key_required": True,
+    "key_type": "number of rails (integer > 1)",
+    "description": {
+        "en": "Writes text in zigzag pattern across rails, then reads row by row.",
+        "ru": "Пишет текст зигзагом по рельсам, затем считывает построчно."
+    },
+    "example_key": "3"
+}
+
+CIPHERS["affine"] = {
+    "name": "Affine Cipher",
+    "encrypt": affine_encrypt,
+    "decrypt": affine_decrypt,
+    "key_required": True,
+    "key_type": "two integers: 'a b' (a must be coprime with alphabet size)",
+    "generate_key": generate_affine_key,
+    "description": {
+        "en": "Uses formula E(x) = (a*x + b) mod m. Supports English & Russian.",
+        "ru": "Использует формулу E(x) = (a*x + b) mod m. Поддерживает русский и английский."
+    },
+    "example_key": "5 8"
+}
 
 CIPHERS["rsa_demo"] = {
     "name": "RSA (Demo)",
@@ -899,7 +1295,11 @@ CIPHERS["rsa_demo"] = {
     "decrypt": lambda t, k: demo_rsa_decrypt(eval(t), eval(k)),
     "key_required": True,
     "key_type": "public/private key as (e,n) or (d,n)",
-    "generate_key": demo_rsa_keygen
+    "generate_key": demo_rsa_keygen,
+    "description": {
+        "en": "Simplified RSA for educational purposes.",
+        "ru": "Упрощённый RSA для образовательных целей."
+    }
 }
 
 CIPHERS["bacon"] = {
@@ -907,7 +1307,11 @@ CIPHERS["bacon"] = {
     "encrypt": lambda t, k: bacon_hide(t, k) if k else bacon_encrypt(t),
     "decrypt": lambda t, k: bacon_reveal(t) if k else bacon_decrypt(t),
     "key_required": False,
-    "key_type": "optional: cover text for steganography"
+    "key_type": "optional: cover text for steganography",
+    "description": {
+        "en": "Hides message using uppercase/lowercase letters in cover text.",
+        "ru": "Скрывает сообщение с помощью заглавных/строчных букв в тексте-контейнере."
+    }
 }
 
 CIPHERS["playfair"] = {
@@ -915,7 +1319,12 @@ CIPHERS["playfair"] = {
     "encrypt": playfair_encrypt,
     "decrypt": playfair_decrypt,
     "key_required": True,
-    "key_type": "keyword (no J)"
+    "key_type": "keyword (no J)",
+    "description": {
+        "en": "Encrypts pairs of letters using 5x5 grid.",
+        "ru": "Шифрует пары букв с использованием сетки 5x5."
+    },
+    "example_key": "SECRET"
 }
 
 CIPHERS["hill"] = {
@@ -923,7 +1332,12 @@ CIPHERS["hill"] = {
     "encrypt": hill_encrypt,
     "decrypt": hill_decrypt,
     "key_required": True,
-    "key_type": "4 numbers: a b c d (2x2 matrix, invertible mod 26)"
+    "key_type": "4 numbers: a b c d (2x2 matrix, invertible mod 26)",
+    "description": {
+        "en": "Matrix-based cipher. Requires invertible key matrix.",
+        "ru": "Матричный шифр. Требует обратимую ключевую матрицу."
+    },
+    "example_key": "5 8 17 3"
 }
 
 CIPHERS["vernam"] = {
@@ -932,14 +1346,23 @@ CIPHERS["vernam"] = {
     "decrypt": vernam_decrypt,
     "key_required": True,
     "key_type": "key of same length (A-Z letters)",
-    "generate_key": lambda: generate_random_key(20)
+    "generate_key": lambda: generate_random_key(20),
+    "description": {
+        "en": "Theoretically unbreakable if key is truly random and used once.",
+        "ru": "Теоретически неразрушим, если ключ случаен и используется однократно."
+    },
+    "example_key": "RANDOMKEYTWENTYCHR"
 }
 
 CIPHERS["polybius"] = {
     "name": "Polybius Square",
     "encrypt": polybius_encrypt,
     "decrypt": polybius_decrypt,
-    "key_required": False
+    "key_required": False,
+    "description": {
+        "en": "Replaces letters with coordinates in 5x5 grid.",
+        "ru": "Заменяет буквы координатами в сетке 5x5."
+    }
 }
 
 CIPHERS["columnar"] = {
@@ -947,7 +1370,12 @@ CIPHERS["columnar"] = {
     "encrypt": columnar_encrypt,
     "decrypt": columnar_decrypt,
     "key_required": True,
-    "key_type": "keyword (defines column order)"
+    "key_type": "keyword (defines column order)",
+    "description": {
+        "en": "Rearranges columns based on keyword order.",
+        "ru": "Переставляет столбцы в порядке ключевого слова."
+    },
+    "example_key": "CRYPTO"
 }
 
 CIPHERS["adfgx"] = {
@@ -955,101 +1383,50 @@ CIPHERS["adfgx"] = {
     "encrypt": adfgx_encrypt,
     "decrypt": adfgx_decrypt,
     "key_required": False,
-    "description": "Historical WWI cipher (simplified)"
+    "description": {
+        "en": "Historical WWI cipher (simplified version).",
+        "ru": "Исторический шифр времён Первой мировой (упрощённая версия)."
+    }
 }
 
+CIPHERS["beaufort"] = {
+    "name": "Beaufort Cipher",
+    "encrypt": lambda t, k: beaufort_cipher(t, k, False),
+    "decrypt": lambda t, k: beaufort_cipher(t, k, True),
+    "key_required": True,
+    "key_type": "keyword (letters only)",
+    "generate_key": lambda: ''.join(random.choices(string.ascii_uppercase, k=random.randint(5, 10))),
+    "description": {
+        "en": "Inverse of Vigenère. Formula: (key - char) mod 26.",
+        "ru": "Инверсия Виженера. Формула: (ключ - символ) mod 26."
+    },
+    "example_key": "KEYWORD"
+}
 
-def print_ciphers():
-    print("\n" + "="*50)
-    print(f"Available Ciphers (Total: {len(CIPHERS)})")
-    print("="*50)
-    for i, (key, info) in enumerate(CIPHERS.items(), 1):
-        desc = f" — {info.get('description', '')}" if info.get('description') else ""
-        key_hint = f" [Key: {info['key_type']}]" if info.get('key_required') else ""
-        print(f"{i:2}. {info['name']}{key_hint}{desc}")
+CIPHERS["porta"] = {
+    "name": "Porta Cipher",
+    "encrypt": porta_cipher,
+    "decrypt": porta_cipher,
+    "key_required": True,
+    "key_type": "keyword (letters only)",
+    "generate_key": lambda: ''.join(random.choices(string.ascii_uppercase, k=random.randint(4, 8))),
+    "description": {
+        "en": "Polyalphabetic cipher with 13 alphabets. Symmetric.",
+        "ru": "Многоалфавитный шифр с 13 алфавитами. Самопротивоположный."
+    },
+    "example_key": "PORTA"
+}
 
-
-def get_cipher_choice() -> str:
-    while True:
-        choice = input("\nSelect cipher number: ").strip()
-        try:
-            index = int(choice) - 1
-            if 0 <= index < len(CIPHERS):
-                return list(CIPHERS.keys())[index]
-            else:
-                print("Invalid number. Try again.")
-        except ValueError:
-            print("Please enter a number.")
-
-
-def get_mode(cipher_key: str) -> str:
-    if cipher_key == "caesar":
-        prompt = "Mode: [e] encrypt / [d] decrypt / [c] crack: "
-        valid_modes = ['e', 'd', 'c']
-    else:
-        prompt = "Mode: [e] encrypt / [d] decrypt: "
-        valid_modes = ['e', 'd']
-
-    while True:
-        mode = input(prompt).strip().lower()
-        if mode in valid_modes:
-            return mode
-        print(f"Enter {' / '.join(valid_modes)}.")
-
-
-def main():
-    print("Universal Cipher and Decipher Tool")
-
-    while True:
-        print_ciphers()
-        cipher_key = get_cipher_choice()
-        cipher = CIPHERS[cipher_key]
-        mode = get_mode(cipher_key)
-
-        key = None
-        if cipher.get("generate_key") and mode in ['e', 'd']:
-            if input("Generate new key? (y/n): ").strip().lower() == 'y':
-                key = cipher["generate_key"]()
-                if isinstance(key, bytes):
-                    key = key.decode()
-                elif isinstance(key, tuple):
-                    key = str(key)
-                print(f"Generated key: {key}")
-            else:
-                key = input(f"Enter {cipher['key_type']}: ")
-        elif cipher["key_required"] and mode in ['e', 'd']:
-            key = input(f"Enter {cipher['key_type']}: ")
-
-        text = input("Enter text: ")
-
-        try:
-            if mode == 'e':
-                result = cipher["encrypt"](text, key) if key else cipher["encrypt"](text)
-                print(f"\nEncrypted: {result}")
-            elif mode == 'd':
-                result = cipher["decrypt"](text, key) if key else cipher["decrypt"](text)
-                print(f"\nDecrypted: {result}")
-            elif mode == 'c':
-                print("\nAttempting to crack Caesar cipher...")
-                all_results = crack_caesar(text)
-                print(f"\nTop 10 most likely results:\n")
-                for i, (shift, decrypted, score, lang) in enumerate(all_results[:10], 1):
-                    lang_name = "Russian" if lang == 'ru' else "English" if lang == 'en' else "Unknown"
-                    print(f"{i}. [Shift {shift:2}] (score: {score:.2f}, language: {lang_name})\n   → {decrypted}\n")
-                if len(all_results) > 10:
-                    show_all = input("\nShow all results? (y/n): ").strip().lower()
-                    if show_all == 'y':
-                        for shift, decrypted, score, lang in all_results[10:]:
-                            lang_name = "Russian" if lang == 'ru' else "English" if lang == 'en' else "Unknown"
-                            print(f"[Shift {shift:2}] (score: {score:.2f}, language: {lang_name}) → {decrypted}")
-
-        except Exception as e:
-            print(f"Error: {e}")
-
-        if input("\nRepeat? (y/n): ").strip().lower() != 'y':
-            print("Goodbye!")
-            break
-
-
-if __name__ == "__main__":
-    main()
+CIPHERS["bifid"] = {
+    "name": "Bifid Cipher",
+    "encrypt": lambda t, k: bifid_cipher(t, k, False),
+    "decrypt": lambda t, k: bifid_cipher(t, k, True),
+    "key_required": True,
+    "key_type": "keyword (no J)",
+    "generate_key": lambda: ''.join(random.choices("ABCDEFGHIKLMNOPQRSTUVWXYZ", k=random.randint(6, 10))),
+    "description": {
+        "en": "Combines Polybius square and transposition.",
+        "ru": "Комбинирует квадрат Полибия и транспозицию."
+    },
+    "example_key": "CRYPTO"
+}
